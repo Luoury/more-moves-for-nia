@@ -32,4 +32,8 @@ Hold `~` (the key left of `1`) for a moment — a translucent wheel opens around
 
 # Multiplayer
 
-Moves are played by swapping the clip inside an existing game state, so the state name sent to other players never changes — someone without this mod still sees a normal sit (or a normal smile) instead of a frozen character.
+Moves travel as one extra chat message (`DO:MOVENIA:<move>`), so everyone keeps the normal state names:
+
+- Both of you have the mod — each body plays its owner's own move, so you see their duck sit and they see yours.
+- They don't have the mod — the message is ignored, they see the vanilla pose, nothing breaks and everyone keeps walking.
+- Nothing is ever applied to the local player by a remote message, so your own pose is only ever what you picked.
