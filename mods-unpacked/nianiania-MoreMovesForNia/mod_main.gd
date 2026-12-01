@@ -55,6 +55,7 @@ var _cam_saved := false
 
 var _wheel: CanvasLayer = null
 var _net: Node = null
+var _hb: Timer = null
 
 var _holding := false
 var _press_ms := 0.0
@@ -79,6 +80,11 @@ func _ready() -> void:
 	_net = NetBridge.new()
 	add_child(_net)
 	_net.remote_move.connect(_apply_remote)
+	_hb = Timer.new()
+	_hb.wait_time = 4.0
+	_hb.autostart = true
+	add_child(_hb)
+	_hb.timeout.connect(_on_heartbeat)
 
 	ModLoaderLog.info("ready (moves=%d)" % _actions.size(), MMFN_LOG)
 
@@ -286,11 +292,20 @@ func _apply(a: Dictionary) -> void:
 		_player.set("is_smiling", false)
 		_flag(a)
 		_travel(state)
+		_body_low(_player, clip != "" and sitting)
 	ModLoaderLog.info("%s -> %s" % [id, state], MMFN_LOG)
 	_net.send(id)
 
 
 ## Leave a custom pose: back to idle, flags off, camera height restored.
+## The peer's body is rebuilt on every reconnect and its first state packet only
+## arrives when something changes, so the current pose is restated every few
+## seconds. Cheap (one chat line) and it makes a disconnect a non-event.
+func _on_heartbeat() -> void:
+	if _custom != "":
+		_net.send(_custom, true)
+
+
 func _exit_custom() -> void:
 	if _custom == "":
 		return
@@ -302,6 +317,7 @@ func _exit_custom() -> void:
 	_set_lock(false)
 	_travel("idle_walk_run")
 	_reset_cam()
+	_body_low(_player, false)
 
 
 func _capture_cam() -> void:
@@ -360,12 +376,17 @@ func _zero_motion() -> void:
 ## Nia on screen, so each body gets its own copies first.
 func _ensure_states(p: Node) -> AnimationTree:
 	var tree := p.get_node_or_null("anim_tree") as AnimationTree
-	var ap := p.get_node_or_null("anim_player") as AnimationPlayer
+	# the tree plays through whatever AnimationPlayer it points at, which is not
+	# always the sibling of the same name (puppets are wrappers around nia.tscn)
+	var ap := _tree_player(tree)
+	if ap == null:
+		ap = p.get_node_or_null("anim_player") as AnimationPlayer
 	if tree == null or ap == null or tree.tree_root == null:
 		return null
-	if not tree.tree_root.has_meta("mmfn_own"):
-		tree.tree_root = tree.tree_root.duplicate(true)
-		tree.tree_root.set_meta("mmfn_own", true)
+	# States are added to the state machine in place, never by swapping tree_root:
+	# AnimationTree caches its playback object when the tree is first used, so a
+	# replaced root leaves every cached playback (this mod's, the game's and the
+	# multiplayer puppet's) talking to a dead node and travel() silently does nothing.
 	var sm := tree.tree_root as AnimationNodeStateMachine
 	if sm == null:
 		return null
@@ -386,6 +407,7 @@ func _ensure_states(p: Node) -> AnimationTree:
 		if not lib.has_animation(state):
 			var clip = load(clip_path)
 			if not (clip is Animation):
+				ModLoaderLog.warning("clip missing: %s" % clip_path, MMFN_LOG)
 				continue
 			if bool(a.get("camera", false)):
 				_augment(clip, vanilla)
@@ -396,6 +418,16 @@ func _ensure_states(p: Node) -> AnimationTree:
 			sm.add_node(state, node, Vector2.ZERO)
 	_ensure_transitions(sm)
 	return tree
+
+
+func _tree_player(tree: AnimationTree) -> AnimationPlayer:
+	if tree == null:
+		return null
+	var path: NodePath = tree.get("anim_player")
+	if path == NodePath() or str(path) == "":
+		return null
+	var n := tree.get_node_or_null(path)
+	return n as AnimationPlayer
 
 
 ## travel() blends through the transition it uses, so every edge we may take has
@@ -459,6 +491,23 @@ func _augment(clip: Animation, vanilla: AnimationLibrary) -> void:
 			clip.track_insert_key(idx, src.track_get_key_time(t, k), src.track_get_key_value(t, k))
 
 
+## Sitting drops the body, so the capsule has to drop with it, otherwise the head
+## still collides with doorways while the character sits on the floor. Values are
+## the same ones the multiplayer puppet uses for the vanilla sit (0.8 / 0.41).
+func _body_low(p: Node, low: bool) -> void:
+	if p == null:
+		return
+	var c := p.get_node_or_null("collider") as CollisionShape3D
+	if c == null or not (c.shape is CapsuleShape3D):
+		return
+	if not c.has_meta("mmfn_capsule"):
+		c.shape = c.shape.duplicate()
+		c.set_meta("mmfn_capsule", true)
+	var cap := c.shape as CapsuleShape3D
+	cap.height = 0.8 if low else 1.3
+	c.position.y = 0.41 if low else 0.66
+
+
 # ----------------------------------------------------------------- remote side
 ## Paint one received move onto one remote body. Never touches the local player.
 ## A client without this mod has no such state, so its travel() is a no-op and the
@@ -466,16 +515,42 @@ func _augment(clip: Animation, vanilla: AnimationLibrary) -> void:
 func _apply_remote(inst: Node, id: String) -> void:
 	var act := _find_action(id)
 	if act.is_empty():
+		ModLoaderLog.warning("[net] apply: unknown id %s" % id, MMFN_LOG)
 		return
 	var state := String(act.get("state", "sit"))
+	var tree: AnimationTree = null
 	if String(act.get("clip", "")) != "":
-		_ensure_states(inst)
-	var tree := inst.get_node_or_null("anim_tree") as AnimationTree
+		tree = _ensure_states(inst)
+	else:
+		tree = inst.get_node_or_null("anim_tree") as AnimationTree
+	ModLoaderLog.info("[net] apply id=%s state=%s inst=%s tree=%s" % [
+		id, state, str(inst.get_path()) if inst != null else "null",
+		str(tree != null)], MMFN_LOG)
 	if tree == null:
 		return
+	var ap := _tree_player(tree)
+	var has := false
+	if ap != null:
+		var l := ap.get_animation_library(CLIP_LIB)
+		has = l != null and l.has_animation(state)
+	ModLoaderLog.info("[net] player=%s clip_ok=%s" % [
+		str(ap.get_path()) if ap != null else "null", str(has)], MMFN_LOG)
+	var sm := tree.tree_root as AnimationNodeStateMachine
+	ModLoaderLog.info("[net] states=%d has_state=%s" % [
+		sm.get_node_list().size() if sm != null else -1,
+		str(sm != null and sm.has_node(state))], MMFN_LOG)
 	var pb = tree.get("parameters/playback")
 	if pb != null:
 		pb.call("travel", state)
+		_body_low(inst, String(act.get("clip", "")) != "" and bool(act.get("sitting", true)))
+		ModLoaderLog.info("[net] travel %s -> now %s" % [state, str(pb.get_current_node())], MMFN_LOG)
+		_follow_up(pb, state)
+
+
+func _follow_up(pb: Variant, state: String) -> void:
+	await get_tree().create_timer(0.45).timeout
+	if pb != null:
+		ModLoaderLog.info("[net] after 0.45s %s -> %s" % [state, str(pb.get_current_node())], MMFN_LOG)
 
 
 func _find_action(id: String) -> Dictionary:
@@ -524,6 +599,13 @@ func _current() -> String:
 
 
 ## Proves the vanilla states stay vanilla and the custom states really register.
+func _capsule() -> String:
+	var c := _player.get_node_or_null("collider") as CollisionShape3D
+	if c == null or not (c.shape is CapsuleShape3D):
+		return "n/a"
+	return "%s@%s" % [str((c.shape as CapsuleShape3D).height), str(c.position.y)]
+
+
 func _state_test() -> void:
 	if not await _await_player():
 		ModLoaderLog.error("[state] no player", MMFN_LOG)
@@ -540,8 +622,8 @@ func _state_test() -> void:
 			xf = str(tr.xfade_time)
 	ModLoaderLog.info("[state] edges=%d duck->sit=%d xfade=%s" % [
 		sm.get_transition_count(), edge, xf], MMFN_LOG)
-	ModLoaderLog.info("[state] duck has_state=%s current=%s vanilla_untouched=%s" % [
-		str(sm.has_node("duck_sit")), _current(), str(_vanilla_sit() == before)], MMFN_LOG)
+	ModLoaderLog.info("[state] duck has_state=%s current=%s vanilla_untouched=%s capsule=%s" % [
+		str(sm.has_node("duck_sit")), _current(), str(_vanilla_sit() == before), _capsule()], MMFN_LOG)
 
 	_apply(_find_action("sit"))
 	await get_tree().create_timer(0.6).timeout
@@ -552,8 +634,8 @@ func _state_test() -> void:
 	await get_tree().create_timer(0.6).timeout
 	_exit_custom()
 	await get_tree().create_timer(0.6).timeout
-	ModLoaderLog.info("[state] exit current=%s custom='%s' cam=%s" % [
-		_current(), _custom, str(_cam_y())], MMFN_LOG)
+	ModLoaderLog.info("[state] exit current=%s custom='%s' cam=%s capsule=%s" % [
+		_current(), _custom, str(_cam_y()), _capsule()], MMFN_LOG)
 
 
 func _cam_y() -> float:
@@ -580,8 +662,11 @@ func _mp_selftest() -> void:
 		ModLoaderLog.error("mp-selftest: no player", MMFN_LOG)
 		return
 	var a: Node = _player
-	var dup := a.duplicate()
-	add_child(dup)
+	var packed: PackedScene = load("res://resource/nia.tscn")
+	var dup: Node = packed.instantiate()
+	dup.name = "mmfn_test"
+	a.get_parent().add_child(dup)
+	await get_tree().create_timer(0.2).timeout
 	var ap_a := a.get_node("anim_player") as AnimationPlayer
 	var ap_b := dup.get_node("anim_player") as AnimationPlayer
 	var ok_local := _ensure_states(a) != null
