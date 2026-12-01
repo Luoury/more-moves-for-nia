@@ -32,8 +32,9 @@ Hold `~` (the key left of `1`) for a moment — a translucent wheel opens around
 
 # Multiplayer
 
-Moves travel as one extra chat message (`DO:MOVENIA:<move>`), so everyone keeps the normal state names:
+Moves travel as one extra chat message (`DO:MOVENIA:<move>`). The move is only a state name, and it is applied to that one body only:
 
 - Both of you have the mod — each body plays its owner's own move, so you see their duck sit and they see yours.
-- They don't have the mod — the message is ignored, they see the vanilla pose, nothing breaks and everyone keeps walking.
+- They don't have the mod — their client does not know the state, so their copy of you simply keeps standing. Nothing breaks, nobody gets frozen, and everyone keeps walking.
 - Nothing is ever applied to the local player by a remote message, so your own pose is only ever what you picked.
+- An older version of this mod without that clip also just stands still instead of guessing.

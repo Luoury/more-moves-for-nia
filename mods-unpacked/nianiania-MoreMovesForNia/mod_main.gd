@@ -1,11 +1,14 @@
 extends Node
-## More Moves for Nia -- the move table, the hold-to-open input and the patching.
+## More Moves for Nia -- the move table, the hold-to-open input and the state work.
 ##
-## Every move reuses a vanilla animation state ("sit"/"smile") and only swaps the
-## clip inside it, so the state name that travels over the network never changes.
-## Each player node is given its own copies of the AnimationLibrary and the state
-## machine before anything is swapped: the resources in the .tscn are shared by
-## every Nia on screen, so patching them in place would repaint everyone else.
+## Every move is its own animation state ("duck_sit", "v_sit", ...) that this mod
+## registers at runtime inside the state machine of each Nia on screen. The vanilla
+## states ("sit", "smile") are never modified, so picking SIT can never leave a
+## duck pose behind.
+##
+## A client without this mod has no such states: it receives the state name, does
+## not know it, and simply keeps its current pose ("stands still") -- no error, no
+## crash, no weird replacement.
 
 const WheelUI := preload("wheel_ui.gd")
 const NetBridge := preload("net_bridge.gd")
@@ -14,16 +17,18 @@ const MOD_DIR_NAME := "nianiania-MoreMovesForNia"
 const MMFN_LOG := "nianiania-MoreMovesForNia:Main"
 const REGISTRY_GROUP := "more_moves_registry"
 const HOLD_MS := 350.0
+## Custom clips live in this extra library so the "" library stays 100% vanilla.
+const CLIP_LIB := "mmfn"
 
 ## id, label, state, clip_file, sitting, camera, lock, flag
 const DEFAULT_ACTIONS: Array = [
-	{"id": "duck_sit", "label": "DUCK SIT", "state": "sit", "sitting": true, "camera": true,
+	{"id": "duck_sit", "label": "DUCK SIT", "state": "duck_sit", "sitting": true, "camera": true,
 		"clip_file": "duck_sit.tres"},
-	{"id": "v_sit", "label": "V SIT", "state": "sit", "sitting": true, "camera": true,
+	{"id": "v_sit", "label": "V SIT", "state": "v_sit", "sitting": true, "camera": true,
 		"clip_file": "v_sit.tres"},
-	{"id": "chair_sit", "label": "CHAIR SIT", "state": "sit", "sitting": true, "camera": true,
+	{"id": "chair_sit", "label": "CHAIR SIT", "state": "chair_sit", "sitting": true, "camera": true,
 		"clip_file": "chair_sit.tres"},
-	{"id": "hi_everynia", "label": "HI EVERY NIA", "state": "smile", "sitting": false, "camera": false,
+	{"id": "hi_everynia", "label": "HI EVERY NIA", "state": "hi_everynia", "sitting": false, "camera": false,
 		"clip_file": "hi_everynia.tres", "flag": {"name": "is_smiling", "value": true}},
 	{"id": "sit", "label": "SIT", "state": "sit", "sitting": true, "camera": true},
 	{"id": "smile", "label": "SMILE", "state": "smile", "sitting": false, "lock": true,
@@ -33,11 +38,18 @@ const DEFAULT_ACTIONS: Array = [
 
 var _mod_dir := ""
 var _actions: Array = []
-var _clips := {}
 
 var _player: Node = null
 var _tree: AnimationTree = null
 var _lock_on := false
+## Name of the custom state we are in right now, "" while in a vanilla one.
+var _custom := ""
+## While this timestamp is in the future, a sit toggled by the game is reverted:
+## pressing 1 to leave a custom pose must not drop us into the vanilla sit.
+var _sit_guard := 0
+
+var _cam_default := 1.2
+var _cam_saved := false
 
 var _wheel: CanvasLayer = null
 var _net: Node = null
@@ -76,6 +88,8 @@ func _ready() -> void:
 		_verify()
 	elif _arg("--mp-selftest"):
 		_mp_selftest()
+	elif _arg("--state-test"):
+		_state_test()
 
 
 func _arg(name: String) -> bool:
@@ -120,7 +134,7 @@ func _labels() -> Array:
 	return out
 
 
-# --------------------------------------------------------------------- player
+# ---------------------------------------------------------------------- player
 func _on_node_added(n: Node) -> void:
 	if _player == null and n.is_in_group("player"):
 		_bind_to(n)
@@ -135,10 +149,12 @@ func _bind_player() -> void:
 func _bind_to(n: Node) -> void:
 	_player = n
 	_tree = n.get_node_or_null("anim_tree") as AnimationTree
+	var node := n
 	n.tree_exited.connect(func() -> void:
-		if _player == n:
+		if _player == node:
 			_player = null
-			_tree = null)
+			_tree = null
+			_custom = "")
 	ModLoaderLog.info("player bound: %s" % n.name, MMFN_LOG)
 
 
@@ -157,8 +173,15 @@ func _phone_open() -> bool:
 	return pm != null and (pm as CanvasItem).visible
 
 
-# ---------------------------------------------------------------------- input
+# ----------------------------------------------------------------------- input
 func _input(event: InputEvent) -> void:
+	# the vanilla sit key also steps out of a custom pose instead of switching to
+	# the vanilla sit -- the guard below undoes the toggle the game applies anyway
+	if _custom != "" and event.is_action_pressed("sit"):
+		_sit_guard = Time.get_ticks_msec() + 400
+		_exit_custom()
+		return
+
 	var key := event as InputEventKey
 	if key == null or key.physical_keycode != KEY_QUOTELEFT or key.echo:
 		return
@@ -170,9 +193,9 @@ func _input(event: InputEvent) -> void:
 		_holding = false
 		if _wheel != null and _wheel.is_open():
 			var slot: int = _wheel.hover
-			var labels := _labels()
+			var count := _actions.size()
 			_close()
-			if slot >= 0 and slot < labels.size():
+			if slot >= 0 and slot < count:
 				_apply(_actions[slot] as Dictionary)
 
 
@@ -186,6 +209,10 @@ func _process(_delta: float) -> void:
 		_close()
 	if _lock_on:
 		_zero_motion()
+	if _sit_guard != 0 and Time.get_ticks_msec() < _sit_guard and _custom == "":
+		if _alive() and bool(_player.get("is_sitting")):
+			_player.set("is_sitting", false)
+			_travel("idle_walk_run")
 
 
 func _can_open() -> bool:
@@ -209,7 +236,7 @@ func _deny(why: String) -> bool:
 	return false
 
 
-# ------------------------------------------------------------------- wheel I/O
+# -------------------------------------------------------------------- wheel I/O
 func _open() -> void:
 	if _wheel != null and _wheel.is_open():
 		return
@@ -235,7 +262,7 @@ func _close() -> void:
 		_player.set("is_paused", _saved_paused)
 
 
-# --------------------------------------------------------------------- execute
+# ---------------------------------------------------------------------- execute
 func _apply(a: Dictionary) -> void:
 	var id := String(a.get("id", "?"))
 	var state := String(a.get("state", "sit"))
@@ -243,10 +270,15 @@ func _apply(a: Dictionary) -> void:
 	var sitting := bool(a.get("sitting", state == "sit"))
 
 	if _alive():
-		_restore_all_but(state)
-		var ok := clip != "" and _patch(_player, state, clip, bool(a.get("camera", sitting)))
-		if clip != "" and not ok:
-			ModLoaderLog.warning("%s: clip %s failed, vanilla" % [id, clip], MMFN_LOG)
+		if clip != "":
+			_capture_cam()
+			if _ensure_states(_player) == null:
+				ModLoaderLog.warning("%s: could not register state %s" % [id, state], MMFN_LOG)
+			_custom = state
+			_sit_guard = 0
+		else:
+			_custom = ""
+			_reset_cam()
 		_set_lock(bool(a.get("lock", false)))
 		_player.set("is_sitting", sitting)
 		_player.set("is_smiling", false)
@@ -256,11 +288,43 @@ func _apply(a: Dictionary) -> void:
 	_net.send(id)
 
 
+## Leave a custom pose: back to idle, flags off, camera height restored.
+func _exit_custom() -> void:
+	if _custom == "":
+		return
+	_custom = ""
+	if not _alive():
+		return
+	_player.set("is_sitting", false)
+	_player.set("is_smiling", false)
+	_set_lock(false)
+	_travel("idle_walk_run")
+	_reset_cam()
+
+
+func _capture_cam() -> void:
+	if _cam_saved or not _alive():
+		return
+	var c := _player.get_node_or_null("cam_box") as Node3D
+	if c != null:
+		_cam_default = c.position.y
+		_cam_saved = true
+
+
+func _reset_cam() -> void:
+	if not _cam_saved or not _alive():
+		return
+	var c := _player.get_node_or_null("cam_box") as Node3D
+	if c != null:
+		c.position.y = _cam_default
+
+
 func _travel(state: String) -> void:
-	if _tree != null:
-		var pb = _tree.get("parameters/playback")
-		if pb != null:
-			pb.call("travel", state)
+	if _tree == null:
+		return
+	var pb = _tree.get("parameters/playback")
+	if pb != null:
+		pb.call("travel", state)
 
 
 func _flag(a: Dictionary) -> void:
@@ -288,121 +352,89 @@ func _zero_motion() -> void:
 	_player.set("velocity", Vector3(0.0, v.y, 0.0))
 
 
-# ------------------------------------------------------- per-instance patching
-## Give this one player node its own AnimationLibrary and state machine. Both are
-## resources owned by the .tscn, so every Nia in the scene shares them; without
-## this copy a swap on the local player also repaints every remote puppet.
-func _isolate(p: Node) -> AnimationPlayer:
+# --------------------------------------------------------- per-instance states
+## Register one state per move inside this body's own state machine. The state
+## machine and its library are resources owned by the .tscn, i.e. shared by every
+## Nia on screen, so each body gets its own copies first.
+func _ensure_states(p: Node) -> AnimationTree:
+	var tree := p.get_node_or_null("anim_tree") as AnimationTree
 	var ap := p.get_node_or_null("anim_player") as AnimationPlayer
-	if ap == null:
+	if tree == null or ap == null or tree.tree_root == null:
 		return null
-	var lib := ap.get_animation_library("")
-	if lib != null and not lib.has_meta("mmfn_own"):
-		var copy := lib.duplicate()
-		copy.set_meta("mmfn_own", true)
-		ap.remove_animation_library("")
-		ap.add_animation_library("", copy)
-	var tree := p.get_node_or_null("anim_tree") as AnimationTree
-	if tree != null and tree.tree_root != null and not tree.tree_root.has_meta("mmfn_own"):
-		var root := tree.tree_root.duplicate(true)
-		root.set_meta("mmfn_own", true)
-		tree.tree_root = root
-	return ap
-
-
-func _state_node(tree: AnimationTree, state: String) -> AnimationNodeAnimation:
-	if tree == null:
-		return null
+	if not tree.tree_root.has_meta("mmfn_own"):
+		tree.tree_root = tree.tree_root.duplicate(true)
+		tree.tree_root.set_meta("mmfn_own", true)
 	var sm := tree.tree_root as AnimationNodeStateMachine
-	if sm == null or not sm.has_node(state):
+	if sm == null:
 		return null
-	return sm.get_node(state) as AnimationNodeAnimation
+
+	var lib := ap.get_animation_library(CLIP_LIB)
+	if lib == null:
+		lib = AnimationLibrary.new()
+		ap.add_animation_library(CLIP_LIB, lib)
+
+	var vanilla := ap.get_animation_library("")
+	for a in _actions:
+		var clip_path := String((a as Dictionary).get("clip", ""))
+		if clip_path == "":
+			continue
+		var state := String(a.get("state", ""))
+		if state == "":
+			continue
+		if not lib.has_animation(state):
+			var clip = load(clip_path)
+			if not (clip is Animation):
+				continue
+			if bool(a.get("camera", false)):
+				_augment(clip, vanilla)
+			lib.add_animation(state, clip)
+		if not sm.has_node(state):
+			var node := AnimationNodeAnimation.new()
+			node.animation = CLIP_LIB + "/" + state
+			sm.add_node(state, node, Vector2.ZERO)
+	return tree
 
 
-func _patch(p: Node, state: String, clip_path: String, with_camera: bool) -> bool:
-	var tree := p.get_node_or_null("anim_tree") as AnimationTree
-	if tree == null or not ResourceLoader.exists(clip_path):
-		return false
-	var clip = load(clip_path)
-	if not (clip is Animation):
-		return false
-	var ap := _isolate(p)
-	if ap == null:
-		return false
-	var lib := ap.get_animation_library("")
-	var node := _state_node(tree, state)
-	if lib == null or node == null:
-		return false
-	var key := "%d:%s" % [p.get_instance_id(), state]
-	if not _clips.has(key):
-		_clips[key] = node.animation
-	if with_camera:
-		_augment(clip, lib)
-	if lib.has_animation(state):
-		lib.remove_animation(state)
-	lib.add_animation(state, clip)
-	node.animation = state
-	return true
-
-
-func _restore(p: Node, state: String) -> void:
-	var key := "%d:%s" % [p.get_instance_id(), state]
-	if not _clips.has(key):
+## The vanilla sit clip also drives cam_box:position (the camera drops to 0.9 m)
+## and .:unconscious; a bones-only clip would leave the camera at standing height.
+func _augment(clip: Animation, vanilla: AnimationLibrary) -> void:
+	if vanilla == null or not vanilla.has_animation("sit"):
 		return
-	var tree := p.get_node_or_null("anim_tree") as AnimationTree
-	var node := _state_node(tree, state)
-	if node != null:
-		node.animation = String(_clips[key])
-	_clips.erase(key)
-
-
-func _restore_all_but(state: String) -> void:
-	var mine := "%d:" % _player.get_instance_id()
-	for k in _clips.keys():
-		var key := String(k)
-		if key.begins_with(mine) and key.substr(mine.length()) != state:
-			_restore(_player, key.substr(mine.length()))
-
-
-## The vanilla sit clip also drives cam_box:position (camera drops to 0.9 m) and
-## .:unconscious; a bones-only clip would leave the camera at standing height.
-func _augment(clip: Animation, lib: AnimationLibrary) -> void:
-	if not lib.has_animation("sit") or lib.get_animation("sit") == clip:
+	var src: Animation = vanilla.get_animation("sit")
+	if src == clip:
 		return
-	var vanilla: Animation = lib.get_animation("sit")
-	for t in vanilla.get_track_count():
-		var path: NodePath = vanilla.track_get_path(t)
+	for t in src.get_track_count():
+		var path: NodePath = src.track_get_path(t)
 		var text := str(path)
 		if text != "cam_box:position" and text != ".:unconscious":
 			continue
-		var type := vanilla.track_get_type(t)
+		var type := src.track_get_type(t)
 		if clip.find_track(path, type) != -1:
 			continue
 		var idx := clip.add_track(type)
 		clip.track_set_path(idx, path)
-		clip.track_set_interpolation_type(idx, vanilla.track_get_interpolation_type(t))
-		for k in vanilla.track_get_key_count(t):
-			clip.track_insert_key(idx, vanilla.track_get_key_time(t, k), vanilla.track_get_key_value(t, k))
+		clip.track_set_interpolation_type(idx, src.track_get_interpolation_type(t))
+		for k in src.track_get_key_count(t):
+			clip.track_insert_key(idx, src.track_get_key_time(t, k), src.track_get_key_value(t, k))
 
 
-# ------------------------------------------------------------------ remote side
+# ----------------------------------------------------------------- remote side
 ## Paint one received move onto one remote body. Never touches the local player.
+## A client without this mod has no such state, so its travel() is a no-op and the
+## body just keeps its pose.
 func _apply_remote(inst: Node, id: String) -> void:
 	var act := _find_action(id)
 	if act.is_empty():
 		return
 	var state := String(act.get("state", "sit"))
-	var clip := String(act.get("clip", ""))
-	if clip == "":
-		_restore(inst, state)
-		return
-	_patch(inst, state, clip, false)
-	# the puppet may already be playing that state; restart it so the new clip shows
+	if String(act.get("clip", "")) != "":
+		_ensure_states(inst)
 	var tree := inst.get_node_or_null("anim_tree") as AnimationTree
-	if tree != null:
-		var pb = tree.get("parameters/playback")
-		if pb != null and String(pb.get_current_node()) == state and pb.has_method("start"):
-			pb.call("start", state)
+	if tree == null:
+		return
+	var pb = tree.get("parameters/playback")
+	if pb != null:
+		pb.call("travel", state)
 
 
 func _find_action(id: String) -> Dictionary:
@@ -412,7 +444,7 @@ func _find_action(id: String) -> Dictionary:
 	return {}
 
 
-# --------------------------------------------------------------------- self test
+# -------------------------------------------------------------------- self test
 func _selftest() -> void:
 	_open()
 	ModLoaderLog.info("selftest open visible=%s slots=%d veil_blend=%d" % [
@@ -441,7 +473,59 @@ func _poke() -> void:
 		Input.parse_input_event(ev)
 
 
-## Proves the isolation fix: patching one Nia must not change another one's clip.
+func _current() -> String:
+	if _tree == null:
+		return ""
+	var pb = _tree.get("parameters/playback")
+	if pb == null:
+		return ""
+	return str(pb.get_current_node())
+
+
+## Proves the vanilla states stay vanilla and the custom states really register.
+func _state_test() -> void:
+	if not await _await_player():
+		ModLoaderLog.error("[state] no player", MMFN_LOG)
+		return
+	var before: Animation = _vanilla_sit()
+	_apply(_find_action("duck_sit"))
+	await get_tree().create_timer(0.6).timeout
+	var sm := _tree.tree_root as AnimationNodeStateMachine
+	ModLoaderLog.info("[state] duck has_state=%s current=%s vanilla_untouched=%s" % [
+		str(sm.has_node("duck_sit")), _current(), str(_vanilla_sit() == before)], MMFN_LOG)
+
+	_apply(_find_action("sit"))
+	await get_tree().create_timer(0.6).timeout
+	ModLoaderLog.info("[state] sit current=%s custom='%s' vanilla_untouched=%s" % [
+		_current(), _custom, str(_vanilla_sit() == before)], MMFN_LOG)
+
+	_apply(_find_action("duck_sit"))
+	await get_tree().create_timer(0.6).timeout
+	_exit_custom()
+	await get_tree().create_timer(0.6).timeout
+	ModLoaderLog.info("[state] exit current=%s custom='%s' cam=%s" % [
+		_current(), _custom, str(_cam_y())], MMFN_LOG)
+
+
+func _cam_y() -> float:
+	if not _alive():
+		return -1.0
+	var c := _player.get_node_or_null("cam_box") as Node3D
+	return c.position.y if c != null else -1.0
+
+
+func _vanilla_sit() -> Animation:
+	if not _alive():
+		return null
+	var ap := _player.get_node_or_null("anim_player") as AnimationPlayer
+	if ap == null:
+		return null
+	var lib := ap.get_animation_library("")
+	if lib == null or not lib.has_animation("sit"):
+		return null
+	return lib.get_animation("sit")
+
+
 func _mp_selftest() -> void:
 	if not await _await_player():
 		ModLoaderLog.error("mp-selftest: no player", MMFN_LOG)
@@ -451,25 +535,19 @@ func _mp_selftest() -> void:
 	add_child(dup)
 	var ap_a := a.get_node("anim_player") as AnimationPlayer
 	var ap_b := dup.get_node("anim_player") as AnimationPlayer
-	var shared_lib: AnimationLibrary = ap_a.get_animation_library("")
-	var shared_sit: Animation = shared_lib.get_animation("sit")
-	var sit_a: Animation = ap_a.get_animation_library("").get_animation("sit")
-	var sit_b: Animation = ap_b.get_animation_library("").get_animation("sit")
-	var ok := _patch(dup, "sit", _mod_dir.path_join("duck_sit.tres"), false)
-	var sit_a2: Animation = ap_a.get_animation_library("").get_animation("sit")
-	var sit_b2: Animation = ap_b.get_animation_library("").get_animation("sit")
-	ModLoaderLog.info("mp-selftest patch=%s lib_shared=%s other_changed=%s target_changed=%s" % [
-		str(ok),
-		str(ap_a.get_animation_library("") == ap_b.get_animation_library("")),
-		str(sit_a2 != sit_a),
-		str(sit_b2 != sit_b)], MMFN_LOG)
+	var ok_local := _ensure_states(a) != null
+	var ok_dup := _ensure_states(dup) != null
+	var lib_a := ap_a.get_animation_library(CLIP_LIB)
+	var lib_b := ap_b.get_animation_library(CLIP_LIB)
+	ModLoaderLog.info("mp-selftest local=%s dup=%s libs_separate=%s vanilla_clean=%s" % [
+		str(ok_local), str(ok_dup),
+		str(lib_a != null and lib_b != null and lib_a != lib_b),
+		str(not ap_a.get_animation_library("").has_animation("duck_sit"))], MMFN_LOG)
 	_apply_remote(dup, "duck_sit")
-	var local_after: Animation = ap_a.get_animation_library("").get_animation("sit")
-	var duck: Animation = load(_mod_dir.path_join("duck_sit.tres")) as Animation
-	ModLoaderLog.info("mp-selftest shared_resource_intact=%s" % str(shared_lib.get_animation("sit") == shared_sit), MMFN_LOG)
-	ModLoaderLog.info("mp-selftest remote: other_untouched=%s remote_is_duck=%s" % [
-		str(local_after == sit_a2),
-		str((ap_b.get_animation_library("").get_animation("sit") as Animation) == duck)], MMFN_LOG)
+	await get_tree().create_timer(0.4).timeout
+	var dup_pb = dup.get_node("anim_tree").get("parameters/playback")
+	ModLoaderLog.info("mp-selftest remote=%s local=%s" % [
+		str(dup_pb.get_current_node()), _current()], MMFN_LOG)
 	dup.queue_free()
 
 
@@ -478,12 +556,18 @@ func _verify() -> void:
 		ModLoaderLog.error("[verify] no player", MMFN_LOG)
 		return
 	_apply(_find_action("sit"))
-	await get_tree().create_timer(1.0).timeout
-	var ok := _patch(_player, "sit", String(_find_action("duck_sit").get("clip", "")), true)
-	ModLoaderLog.info("[verify] duck patch=%s" % str(ok), MMFN_LOG)
-	_apply(_find_action("stand"))
-	var restored: String = (_tree.tree_root as AnimationNodeStateMachine).get_node("sit").animation
-	ModLoaderLog.info("[verify] restored=%s expect=sit" % restored, MMFN_LOG)
+	await get_tree().create_timer(0.8).timeout
+	var sit_state := _current()
+	_apply(_find_action("duck_sit"))
+	await get_tree().create_timer(0.8).timeout
+	var duck_state := _current()
+	_apply(_find_action("sit"))
+	await get_tree().create_timer(0.8).timeout
+	var back := _current()
+	_exit_custom()
+	await get_tree().create_timer(0.8).timeout
+	ModLoaderLog.info("[verify] sit=%s duck=%s back=%s custom='%s' cam=%s" % [
+		sit_state, duck_state, back, _custom, str(_cam_y())], MMFN_LOG)
 
 
 func _demo() -> void:

@@ -122,6 +122,18 @@ func _fade(c: Color, k: float) -> Color:
 	return Color(c.r, c.g, c.b, c.a * k)
 
 
+## Outline of one slice between two radii, used to fill the hovered slice.
+func _slice_points(a0: float, a1: float, r_in: float, r_out: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var steps := 14
+	var c := _center()
+	for i in steps + 1:
+		pts.append(c + Vector2.from_angle(lerp(a0, a1, float(i) / float(steps))) * r_out)
+	for i in steps + 1:
+		pts.append(c + Vector2.from_angle(lerp(a1, a0, float(i) / float(steps))) * r_in)
+	return pts
+
+
 func _draw() -> void:
 	var c := _center()
 	var r := _radius() * (0.82 + 0.18 * _pop())
@@ -133,11 +145,15 @@ func _draw() -> void:
 	_disc.draw_arc(c, r * 0.42, 0.0, TAU, 64, _fade(DIV_COLOR, _pop()), 1.0, true)
 
 	for i in n:
-		var a0 := _slot_angle(i) - PI / float(n) + PI * 0.5
+		var a0 := _slot_angle(i) - PI / float(n)
+		var a1 := a0 + TAU / float(n)
 		var hot := i == hover
 		if hot:
-			_disc.draw_arc(c, r * 0.96, a0, a0 + TAU / float(n) * 0.98, 24,
-				_fade(Color(0.92, 0.92, 0.95, 0.16 * breath), _pop()), 12.0, true)
+			# fill the whole slice instead of drawing a band along the rim: a band
+			# reads as "shifted" because the ring is thinner than the highlight
+			_disc.draw_colored_polygon(
+				_slice_points(a0, a1, r * 0.42, r * 0.97),
+				_fade(Color(0.92, 0.92, 0.95, 0.15 * breath), _pop()))
 		var dir := Vector2.from_angle(_slot_angle(i))
 		_disc.draw_line(c + dir * r * 0.42, c + dir * r, _fade(DIV_COLOR, _pop()), 1.0)
 		var label := label_of(i)
