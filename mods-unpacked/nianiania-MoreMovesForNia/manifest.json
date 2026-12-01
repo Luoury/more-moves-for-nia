@@ -1,0 +1,32 @@
+{
+	"dependencies": [],
+	"description": "Added four （even more!!!） new moves to Nia to make her even cuter!",
+	"extra": {
+		"godot": {
+			"authors": [
+				"Luoury"
+			],
+			"compatible_game_version": [
+				"1.0.2",
+				"1.0.3"
+			],
+			"compatible_mod_loader_version": [
+				"7.0.1"
+			],
+			"config_schema": {},
+			"description_rich": "",
+			"image": null,
+			"incompatibilities": [],
+			"load_before": [],
+			"optional_dependencies": [],
+			"tags": [
+				"gameplay",
+				"moves"
+			]
+		}
+	},
+	"name": "MoreMovesForNia",
+	"namespace": "nianiania",
+	"version_number": "0.0.5",
+	"website_url": "https://github.com/Luoury/more-moves-for-nia.git"
+}

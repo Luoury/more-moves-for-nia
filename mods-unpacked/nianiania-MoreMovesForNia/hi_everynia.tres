@@ -1,0 +1,269 @@
+[gd_resource type="Animation" format=3]
+
+[resource]
+resource_name = "hi_everynia"
+length = 1.5999999999999999
+loop_mode = 1
+tracks/0/type = "rotation_3d"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("chara/Armature/Skeleton3D:Head")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = PackedFloat32Array(0, 1, -0.14122996, 0.06974378, 0.106009424, 0.9818105)
+tracks/1/type = "rotation_3d"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("chara/Armature/Skeleton3D:lower_arm_L")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = PackedFloat32Array(0, 1, 0.020920373, 0.32886434, -0.79352, 0.51160216, 0.46666667, 1, -0.0012947747, 0.056148596, -0.4696286, 0.88107586, 0.8666667, 1, 0.020920373, 0.32886434, -0.79352, 0.51160216, 1.2, 1, -0.0012947747, 0.056148596, -0.4696286, 0.88107586)
+tracks/2/type = "rotation_3d"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("chara/Armature/Skeleton3D:shoulder_L")
+tracks/2/interp = 2
+tracks/2/loop_wrap = true
+tracks/2/keys = PackedFloat32Array(0, 1, 0.5633687, 0.13496336, 0.7309107, -0.36079103, 0.8, 1, -0.5432441, -0.24456277, -0.60882896, 0.5238341)
+tracks/3/type = "rotation_3d"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("chara/Armature/Skeleton3D:hand_L")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = PackedFloat32Array(0, 1, 0.08168327, 0.04421483, -0.09507305, 0.99112767)
+tracks/4/type = "rotation_3d"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("chara/Armature/Skeleton3D:Hair_Ahoge")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = PackedFloat32Array(0, 1, 0.58800423, -0.2983701, 0.35604414, 0.6621623, 0.8, 1, 0.15331174, -0.14925824, -0.4544139, 0.8647112)
+tracks/5/type = "rotation_3d"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("chara/Armature/Skeleton3D:hair")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = PackedFloat32Array(0, 1, 0.9063472, -0.14772741, -0.18098097, -0.3520756, 0.8, 1, 0.9448454, 0.13998573, 0.1716376, -0.24127118)
+tracks/6/type = "rotation_3d"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("chara/Armature/Skeleton3D:muffler_L")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = PackedFloat32Array(0, 1, 0.9094787, 0.09881615, 0.043769002, -0.40145746, 0.8, 1, 0.8946512, 0.1803998, 0.12153457, -0.3902366)
+tracks/7/type = "rotation_3d"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("chara/Armature/Skeleton3D:muffler_R")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = PackedFloat32Array(0, 1, 0.9009, -0.097159326, -0.04520774, -0.42058954, 0.8, 1, 0.9042344, -0.017153414, 0.0273722, -0.425813)
+tracks/8/type = "rotation_3d"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("chara/Armature/Skeleton3D:shoulder_R")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = PackedFloat32Array(0, 1, -0.60473776, 0.09520192, 0.771346, 0.17393759, 0.8, 1, -0.58388275, 0.1645295, 0.7513896, 0.2596625)
+tracks/9/type = "rotation_3d"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("chara/Armature/Skeleton3D:Spine")
+tracks/9/interp = 1
+tracks/9/loop_wrap = true
+tracks/9/keys = PackedFloat32Array(0, 1, -0.0111843515, 0.009202497, 0.026155487, 0.99955297, 0.8, 1, -0.011344473, -0.012839092, -0.059951242, 0.99805427)
+tracks/10/type = "rotation_3d"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("chara/Armature/Skeleton3D:tail1")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = PackedFloat32Array(0.16666667, 1, -0.46722347, -0.26585466, 0.8294432, -0.15181415, 0.53333336, 1, 0.9383235, -0.053444978, 0.16069491, 0.30144617, 0.93333334, 1, 0.66250545, -0.22109488, 0.6836376, 0.21176223, 1.3333334, 1, 0.9149683, -0.08626269, 0.262882, 0.29374287)
+tracks/11/type = "rotation_3d"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("chara/Armature/Skeleton3D:Mimi_L")
+tracks/11/interp = 1
+tracks/11/loop_wrap = true
+tracks/11/keys = PackedFloat32Array(0, 1, 0.249571, -0.725763, -0.34171358, 0.5424152, 0.8, 1, 0.045703083, -0.57168233, -0.3813027, 0.72505087)
+tracks/12/type = "rotation_3d"
+tracks/12/imported = false
+tracks/12/enabled = true
+tracks/12/path = NodePath("chara/Armature/Skeleton3D:Mimi_R")
+tracks/12/interp = 1
+tracks/12/loop_wrap = true
+tracks/12/keys = PackedFloat32Array(0, 1, 0.092907146, 0.03744374, 0.5118979, 0.85318625, 0.8, 1, 0.024004806, 0.21282205, 0.45714682, 0.8632192)
+tracks/13/type = "scale_3d"
+tracks/13/imported = false
+tracks/13/enabled = true
+tracks/13/path = NodePath("chara/Armature/Skeleton3D:Spine")
+tracks/13/interp = 1
+tracks/13/loop_wrap = true
+tracks/13/keys = PackedFloat32Array(0, 1, 0.99793345, 0.9679107, 1.0074563, 0.8, 1, 0.990051, 1.0298942, 0.9924487)
+tracks/14/type = "rotation_3d"
+tracks/14/imported = false
+tracks/14/enabled = true
+tracks/14/path = NodePath("chara/Armature/Skeleton3D:upper_leg_L")
+tracks/14/interp = 1
+tracks/14/loop_wrap = true
+tracks/14/keys = PackedFloat32Array(0, 1, 0.99983346, -0.0031083112, 0.0007479542, 0.01797211, 0.8, 1, 0.99876225, 0.045518182, -0.0099007385, 0.017436167)
+tracks/15/type = "rotation_3d"
+tracks/15/imported = false
+tracks/15/enabled = true
+tracks/15/path = NodePath("chara/Armature/Skeleton3D:upper_leg_R")
+tracks/15/interp = 1
+tracks/15/loop_wrap = true
+tracks/15/keys = PackedFloat32Array(0, 1, 0.99983346, -0.0031083713, 0.0007457413, 0.017972108, 0.8, 1, 0.9996819, -0.01761301, 0.0004851355, 0.018047433)
+tracks/16/type = "value"
+tracks/16/imported = false
+tracks/16/enabled = true
+tracks/16/path = NodePath("chara/Armature/Skeleton3D/head:blend_shapes/EYE_Trouble")
+tracks/16/interp = 1
+tracks/16/loop_wrap = true
+tracks/16/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/17/type = "rotation_3d"
+tracks/17/imported = false
+tracks/17/enabled = true
+tracks/17/path = NodePath("chara/Armature/Skeleton3D:upper_arm_L")
+tracks/17/interp = 1
+tracks/17/loop_wrap = true
+tracks/17/keys = PackedFloat32Array(0, 1, -0.023041116, -0.6565537, -0.27542108, 0.70181876)
+tracks/18/type = "value"
+tracks/18/imported = false
+tracks/18/enabled = true
+tracks/18/path = NodePath("chara/Armature/Skeleton3D/head:blend_shapes/EYE_Smile")
+tracks/18/interp = 1
+tracks/18/loop_wrap = true
+tracks/18/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/19/type = "value"
+tracks/19/imported = false
+tracks/19/enabled = true
+tracks/19/path = NodePath("chara/Armature/Skeleton3D/head:blend_shapes/EYE_Close")
+tracks/19/interp = 1
+tracks/19/loop_wrap = true
+tracks/19/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/20/type = "value"
+tracks/20/imported = false
+tracks/20/enabled = true
+tracks/20/path = NodePath("chara/Armature/Skeleton3D/head:blend_shapes/EYE_Close_L")
+tracks/20/interp = 1
+tracks/20/loop_wrap = true
+tracks/20/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/21/type = "value"
+tracks/21/imported = false
+tracks/21/enabled = true
+tracks/21/path = NodePath("chara/Armature/Skeleton3D/head:blend_shapes/EYE_Close_R")
+tracks/21/interp = 1
+tracks/21/loop_wrap = true
+tracks/21/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/22/type = "value"
+tracks/22/imported = false
+tracks/22/enabled = true
+tracks/22/path = NodePath("chara/Armature/Skeleton3D/head:blend_shapes/EYE_Smile_L")
+tracks/22/interp = 1
+tracks/22/loop_wrap = true
+tracks/22/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/23/type = "value"
+tracks/23/imported = false
+tracks/23/enabled = true
+tracks/23/path = NodePath("chara/Armature/Skeleton3D/head:blend_shapes/EYE_Smile_R")
+tracks/23/interp = 1
+tracks/23/loop_wrap = true
+tracks/23/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/24/type = "value"
+tracks/24/imported = false
+tracks/24/enabled = true
+tracks/24/path = NodePath("chara/Armature/Skeleton3D/head:blend_shapes/EYE_Anger")
+tracks/24/interp = 1
+tracks/24/loop_wrap = true
+tracks/24/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/25/type = "value"
+tracks/25/imported = false
+tracks/25/enabled = true
+tracks/25/path = NodePath("chara/Armature/Skeleton3D/head:blend_shapes/EYE_Surprise")
+tracks/25/interp = 1
+tracks/25/loop_wrap = true
+tracks/25/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/26/type = "value"
+tracks/26/imported = false
+tracks/26/enabled = true
+tracks/26/path = NodePath("chara/Armature/Skeleton3D/head:blend_shapes/MOUTH_ON")
+tracks/26/interp = 1
+tracks/26/loop_wrap = true
+tracks/26/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/27/type = "value"
+tracks/27/imported = false
+tracks/27/enabled = true
+tracks/27/path = NodePath("chara/Armature/Skeleton3D/head:blend_shapes/MOUTH_Smile")
+tracks/27/interp = 1
+tracks/27/loop_wrap = true
+tracks/27/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/28/type = "value"
+tracks/28/imported = false
+tracks/28/enabled = true
+tracks/28/path = NodePath("chara/Armature/Skeleton3D/head:blend_shapes/MOUTH_Anger")
+tracks/28/interp = 1
+tracks/28/loop_wrap = true
+tracks/28/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
