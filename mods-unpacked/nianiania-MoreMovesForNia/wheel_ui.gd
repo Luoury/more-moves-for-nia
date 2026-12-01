@@ -136,8 +136,8 @@ func _slice_points(a0: float, a1: float, r_in: float, r_out: float) -> PackedVec
 
 func _draw() -> void:
 	var c := _center()
-	var r := _radius() * (0.82 + 0.18 * _pop())
 	var breath := 1.0 + 0.012 * sin(_time * 2.2)
+	var r := _radius() * (0.82 + 0.18 * _pop()) * breath
 	var n := slot_count()
 
 	_disc.draw_circle(c, r, _fade(BG_COLOR, _pop()))
@@ -160,8 +160,13 @@ func _draw() -> void:
 		var dir := Vector2.from_angle(_slot_angle(i))
 		var label := label_of(i)
 		var font := ThemeDB.fallback_font
-		var size := 14
+		var size := 15 if hot else 14
 		var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-		var pos := c + dir * r * (0.75 if hot else 0.72) - Vector2(w * 0.5, -size * 0.35)
+		# a slow per-label wobble, each slice on its own phase: the wheel feels
+		# hand-held instead of printed, without anything actually moving around
+		var wob := Vector2(
+			0.45 * sin(_time * 1.7 + float(i) * 2.1),
+			0.65 * sin(_time * 2.3 + float(i) * 1.3))
+		var pos := c + dir * r * (0.75 if hot else 0.72) + wob - Vector2(w * 0.5, -size * 0.35)
 		_disc.draw_string(font, pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, size,
 			_fade(TEXT_HOT if hot else TEXT_COLOR, _pop()))
