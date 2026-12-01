@@ -3,7 +3,7 @@ extends CanvasLayer
 ## It knows nothing about moves, states or animations -- it only draws `labels`
 ## and reports which slice the cursor is over.
 
-const VEIL_COLOR := Color(0.74, 0.74, 0.77, 1.0)
+const VEIL_COLOR := Color(0.58, 0.58, 0.62, 1.0)
 const RING_COLOR := Color(0.86, 0.86, 0.88, 0.75)
 const BG_COLOR := Color(0.02, 0.02, 0.02, 0.62)
 const DIV_COLOR := Color(0.55, 0.55, 0.58, 0.45)
@@ -28,7 +28,12 @@ func _ready() -> void:
 	_veil.color = VEIL_COLOR
 	_veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_veil.modulate.a = 0.0
+	# multiply, not alpha-over: the scene keeps its colour and only gets darker, so
+	# the veil never turns into a grey wash sitting on top of the picture
+	var mul := CanvasItemMaterial.new()
+	mul.blend_mode = CanvasItemMaterial.BLEND_MODE_MUL
+	_veil.material = mul
+	_veil.modulate.a = 1.0
 	add_child(_veil)
 
 	_disc = Control.new()
@@ -41,12 +46,18 @@ func _ready() -> void:
 func open() -> void:
 	_open_ms = Time.get_ticks_msec()
 	hover = -1
-	_veil.modulate.a = 0.0
+	_veil.color = Color.WHITE
 	visible = true
 
 
 func close() -> void:
 	visible = false
+
+
+func veil_blend_mode() -> int:
+	if _veil == null or _veil.material == null:
+		return -1
+	return int((_veil.material as CanvasItemMaterial).blend_mode)
 
 
 func is_open() -> bool:
@@ -67,7 +78,8 @@ func _process(delta: float) -> void:
 	_time += delta
 	if not demo:
 		hover = slot_at_pointer()
-	_veil.modulate.a = _pop()
+	# multiply has no useful alpha, so the fade is a lerp from white (identity)
+	_veil.color = Color.WHITE.lerp(VEIL_COLOR, _pop())
 	_disc.queue_redraw()
 
 

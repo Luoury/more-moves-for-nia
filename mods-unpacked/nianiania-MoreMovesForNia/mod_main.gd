@@ -215,8 +215,9 @@ func _open() -> void:
 		return
 	_saved_mouse = int(Input.mouse_mode)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_saved_paused = bool(_player.get("is_paused"))
-	_player.set("is_paused", true)
+	if _alive():
+		_saved_paused = bool(_player.get("is_paused"))
+		_player.set("is_paused", true)
 
 	_wheel = WheelUI.new()
 	_wheel.demo = _demo_mode
@@ -414,7 +415,8 @@ func _find_action(id: String) -> Dictionary:
 # --------------------------------------------------------------------- self test
 func _selftest() -> void:
 	_open()
-	ModLoaderLog.info("selftest open visible=%s slots=%d" % [str(_wheel != null), _wheel.slot_count()], MMFN_LOG)
+	ModLoaderLog.info("selftest open visible=%s slots=%d veil_blend=%d" % [
+		str(_wheel != null), _wheel.slot_count(), _wheel.veil_blend_mode()], MMFN_LOG)
 	_close()
 
 
