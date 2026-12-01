@@ -154,8 +154,10 @@ func _draw() -> void:
 			_disc.draw_colored_polygon(
 				_slice_points(a0, a1, r * 0.42, r * 0.97),
 				_fade(Color(0.92, 0.92, 0.95, 0.15 * breath), _pop()))
+		# separator goes on the slice BORDER, the label in the middle of the slice
+		var edge := Vector2.from_angle(a0)
+		_disc.draw_line(c + edge * r * 0.42, c + edge * r, _fade(DIV_COLOR, _pop()), 1.0)
 		var dir := Vector2.from_angle(_slot_angle(i))
-		_disc.draw_line(c + dir * r * 0.42, c + dir * r, _fade(DIV_COLOR, _pop()), 1.0)
 		var label := label_of(i)
 		var font := ThemeDB.fallback_font
 		var size := 14

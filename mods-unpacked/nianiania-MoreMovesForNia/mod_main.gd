@@ -19,6 +19,8 @@ const REGISTRY_GROUP := "more_moves_registry"
 const HOLD_MS := 350.0
 ## Custom clips live in this extra library so the "" library stays 100% vanilla.
 const CLIP_LIB := "mmfn"
+## Same blend the game uses between its own states.
+const XFADE_TIME := 0.3
 
 ## id, label, state, clip_file, sitting, camera, lock, flag
 const DEFAULT_ACTIONS: Array = [
@@ -392,7 +394,46 @@ func _ensure_states(p: Node) -> AnimationTree:
 			var node := AnimationNodeAnimation.new()
 			node.animation = CLIP_LIB + "/" + state
 			sm.add_node(state, node, Vector2.ZERO)
+	_ensure_transitions(sm)
 	return tree
+
+
+## travel() blends through the transition it uses, so every edge we may take has
+## to exist with the game's own 0.3 s xfade. The edges are marked AUTO with the
+## expression `false`, i.e. they never fire on their own -- travel() is the only
+## thing that walks them -- so vanilla behaviour is unchanged.
+func _ensure_transitions(sm: AnimationNodeStateMachine) -> void:
+	var all: Array = ["idle_walk_run", "sit", "smile"]
+	for a in _actions:
+		var state := String((a as Dictionary).get("state", ""))
+		if String((a as Dictionary).get("clip", "")) != "" and not all.has(state):
+			all.append(state)
+	for from in all:
+		for to in all:
+			if from == to or not sm.has_node(from) or not sm.has_node(to):
+				continue
+			if not _is_custom(from) and not _is_custom(to):
+				continue
+			if _transition_index(sm, from, to) != -1:
+				continue
+			var edge := AnimationNodeStateMachineTransition.new()
+			edge.xfade_time = XFADE_TIME
+			edge.advance_mode = AnimationNodeStateMachineTransition.ADVANCE_MODE_AUTO
+			edge.advance_expression = "false"
+			sm.add_transition(from, to, edge)
+
+func _is_custom(state: String) -> bool:
+	for a in _actions:
+		if String((a as Dictionary).get("state", "")) == state:
+			return String((a as Dictionary).get("clip", "")) != ""
+	return false
+
+
+func _transition_index(sm: AnimationNodeStateMachine, from: String, to: String) -> int:
+	for i in sm.get_transition_count():
+		if str(sm.get_transition_from(i)) == from and str(sm.get_transition_to(i)) == to:
+			return i
+	return -1
 
 
 ## The vanilla sit clip also drives cam_box:position (the camera drops to 0.9 m)
@@ -491,6 +532,14 @@ func _state_test() -> void:
 	_apply(_find_action("duck_sit"))
 	await get_tree().create_timer(0.6).timeout
 	var sm := _tree.tree_root as AnimationNodeStateMachine
+	var edge := _transition_index(sm, "duck_sit", "sit")
+	var xf := "n/a"
+	if edge >= 0 and sm.has_method("get_transition"):
+		var tr = sm.get_transition(edge)
+		if tr != null:
+			xf = str(tr.xfade_time)
+	ModLoaderLog.info("[state] edges=%d duck->sit=%d xfade=%s" % [
+		sm.get_transition_count(), edge, xf], MMFN_LOG)
 	ModLoaderLog.info("[state] duck has_state=%s current=%s vanilla_untouched=%s" % [
 		str(sm.has_node("duck_sit")), _current(), str(_vanilla_sit() == before)], MMFN_LOG)
 
